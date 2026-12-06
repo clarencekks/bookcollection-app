@@ -92,3 +92,47 @@ test('the API isolates anonymous requests and two signed-in accounts', async ({ 
   expect(own.error).toBeNull();
   expect(own.data.title).toBe('Private book');
 });
+
+test('the editor rejects invalid fields and keeps input when saving fails', async ({ page, accounts }) => {
+  await logIn(page, await accounts.create());
+  await page.getByRole('button', { name: '新增藏書' }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('書名').fill('Validated book');
+  await editor.getByLabel('存放位置').fill('Shelf C');
+  await editor.getByLabel('ISBN').fill('9780140328720');
+  await editor.getByRole('button', { name: '儲存' }).click();
+  await expect(editor.getByRole('alert')).toContainText('請輸入有效的 ISBN');
+
+  await editor.getByLabel('ISBN').fill('');
+  await editor.getByLabel('封面網址').fill('ftp://example.com/cover.jpg');
+  await editor.getByRole('button', { name: '儲存' }).click();
+  await expect(editor.getByRole('alert')).toContainText('請使用 http 或 https');
+
+  await editor.getByLabel('封面網址').fill('');
+  await page.route('**/rest/v1/books*', route => route.request().method() === 'POST'
+    ? route.fulfill({ status: 400, json: { message: 'Test request rejected' } })
+    : route.continue(), { times: 1 });
+  await editor.getByRole('button', { name: '儲存' }).click();
+  await expect(editor.getByRole('alert')).toContainText('儲存失敗');
+  await expect(editor.getByLabel('書名')).toHaveValue('Validated book');
+  await expect(editor.getByLabel('存放位置')).toHaveValue('Shelf C');
+
+  await editor.getByRole('button', { name: '儲存' }).click();
+  await expect(editor).toBeHidden();
+  await expect(page.getByRole('heading', { name: 'Validated book' })).toBeVisible();
+});
+
+test('books are listed newest first in the library and the title list', async ({ page, accounts }) => {
+  await logIn(page, await accounts.create());
+  for (const title of ['Older book', 'Newer book']) {
+    await page.getByRole('button', { name: '新增藏書' }).click();
+    await page.getByRole('dialog').getByLabel('書名').fill(title);
+    await page.getByRole('dialog').getByRole('button', { name: '儲存' }).click();
+    await expect(page.getByRole('heading', { name: title })).toBeVisible();
+  }
+  const collection = page.getByRole('region', { name: '書庫', exact: true });
+  await expect(collection.getByRole('article').getByRole('heading')).toHaveText(['Newer book', 'Older book']);
+  await page.getByRole('link', { name: '書名與作者清單' }).click();
+  const titles = page.getByRole('table', { name: '書名與作者清單' }).locator('tbody tr td:first-child');
+  await expect(titles).toHaveText(['Newer book', 'Older book']);
+});

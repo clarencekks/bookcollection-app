@@ -12,7 +12,7 @@
 
 ### New Capabilities
 
-- `member-theme-preferences` 定義會員主題選擇、套用、儲存與帳號隔離。
+- `member-preferences` 定義會員偏好設定，本次涵蓋主題選擇、套用、儲存與帳號隔離。
 
 ### Modified Capabilities
 
