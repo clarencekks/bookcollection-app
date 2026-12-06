@@ -2,6 +2,7 @@ import React, { useEffect, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import { createClient } from '@supabase/supabase-js';
 import { Library } from './library.jsx';
+import { MemberSettings } from './member-settings.jsx';
 import './styles.css';
 
 const url = import.meta.env.VITE_SUPABASE_URL;
@@ -115,7 +116,10 @@ function App() {
       {notice && <p role="alert">{notice}</p>}
       {!client ? <section className="auth-card"><h1>尚未連接 Supabase</h1><p>請依專案 README 設定 Supabase URL 與公開金鑰。</p></section>
         : !initialized ? <p role="status">載入帳號…</p>
-        : showLibrary ? <Library key={session.user.id} client={client} />
+        : showLibrary ? <React.Fragment key={session.user.id}>
+          <MemberSettings client={client} userId={session.user.id} />
+          <Library client={client} />
+        </React.Fragment>
         : <AuthForm mode={mode} setMode={setMode} />}
     </main>
   </>;

@@ -1,6 +1,7 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { normalizeIsbn } from './isbn.js';
 import { Scanner } from './scanner.jsx';
+import { BookAuthorList, bookAuthorListHash } from './book-author-list.jsx';
 
 function Dialog({ title, onClose, children }) {
   const dialog = useRef(null);
@@ -143,6 +144,9 @@ function BookCard({ book, onEdit, onDelete }) {
 }
 
 export function Library({ client }) {
+  const [listView, setListView] = useState(() => location.hash === bookAuthorListHash);
+  const wasListView = useRef(listView);
+  const listLink = useRef(null);
   const [books, setBooks] = useState([]);
   const [loadState, setLoadState] = useState('loading');
   const [revision, setRevision] = useState(0);
@@ -155,6 +159,16 @@ export function Library({ client }) {
   const [deleting, setDeleting] = useState(null);
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [notice, setNotice] = useState('');
+
+  useEffect(() => {
+    function updateView() {
+      const showList = location.hash === bookAuthorListHash;
+      setListView(showList);
+      if (showList) setScanner(false);
+    }
+    window.addEventListener('hashchange', updateView);
+    return () => window.removeEventListener('hashchange', updateView);
+  }, []);
 
   useEffect(() => {
     const request = new AbortController();
@@ -181,6 +195,11 @@ export function Library({ client }) {
     void refresh();
     return () => request.abort();
   }, [client, revision]);
+
+  useLayoutEffect(() => {
+    if (wasListView.current && !listView) listLink.current?.focus();
+    wasListView.current = listView;
+  }, [listView]);
 
   function checkIsbn(value) {
     setIsbnInput(value);
@@ -209,6 +228,8 @@ export function Library({ client }) {
     }
   }
 
+  if (listView) return <BookAuthorList books={books} loadState={loadState} onRetry={refresh} />;
+
   const query = search.trim().toLocaleLowerCase();
   const matches = books.filter(book => [book.title, book.author, book.location]
     .some(value => value?.toLocaleLowerCase().includes(query)));
@@ -220,7 +241,10 @@ export function Library({ client }) {
   return <>
     <section className="library-heading">
       <div><h1>我的藏書</h1>{loadState === 'ready' && <p>{books.length} 本藏書</p>}</div>
-      <button className="primary" onClick={() => setEditor({})}>＋ 新增藏書</button>
+      <div className="library-actions">
+        <a className="view-link" ref={listLink} href={bookAuthorListHash}>書名與作者清單</a>
+        <button className="primary" onClick={() => setEditor({})}>＋ 新增藏書</button>
+      </div>
     </section>
     <section className="lookup" aria-labelledby="isbn-title">
       <h2 id="isbn-title">ISBN 查詢</h2>
