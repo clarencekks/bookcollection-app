@@ -35,7 +35,9 @@ app.get('/api/metadata/:isbn', async (req, res) => {
 
 if (process.argv.includes('--dev')) {
   const { createServer } = await import('vite');
-  const vite = await createServer({ server: { middlewareMode: true } });
+  const disableHmr = process.env.DISABLE_VITE_HMR === '1';
+  const serverOptions = disableHmr ? { middlewareMode: true, hmr: false, ws: false } : { middlewareMode: true };
+  const vite = await createServer({ server: serverOptions });
   app.use(vite.middlewares);
 } else {
   app.use(express.static('dist'));

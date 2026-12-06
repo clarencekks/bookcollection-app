@@ -1,32 +1,49 @@
 schema: spec-driven
 
-# Project context (optional)
-# This is shown to AI when creating artifacts.
-# Add your tech stack, conventions, style guides, domain knowledge, etc.
-# Example:
-#   context: |
-#     Tech stack: TypeScript, React, Node.js
-#     We use conventional commits
-#     Domain: e-commerce platform
+# 專案背景：建立任何 artifact 時都會提供給 AI。只寫跨 change 都成立的事實與約束。
+context: |
+  產品：藏書室，個人藏書管理 Web App。一筆 books 資料列代表一本實體書，同 ISBN 可有多本複本。
+  技術棧：React 19 + Vite 7 前端；Express 5 伺服器（開發時以 middleware 掛載 Vite）；
+  Supabase Auth 與 Postgres 17；@zxing/browser 相機掃碼；Open Library 書目。Node.js 22.12 以上。
+  架構約束：
+  - 瀏覽器以登入者會話直接透過 Supabase Data API 讀寫資料，沒有自建的資料 API。
+    帳號隔離只靠 Postgres RLS，前端只能使用 publishable key。
+  - Express 只負責提供網頁與 GET /api/metadata/:isbn 書目代理。
+  - 資料結構變更一律放在 supabase/migrations/ 的 SQL 遷移。
+  - 個人館藏在前端分頁全部載入並在瀏覽器搜尋，以小型個人書庫為前提。
+  - ISBN 經 src/isbn.js 驗證檢查碼，ISBN-10 轉為 ISBN-13 儲存與比對。
+  - 外部服務（書目、相機）失敗時必須保留手動完成的路徑。
+  現有 capability：personal-library、isbn-lookup、member-preferences、development-quality-workflow。
+  驗證工具：npm test（node --test）、Playwright E2E（獨立 Supabase 測試環境）、npm run build、
+  openspec validate --strict，以及 .agents/skills/code-review 的 Standards／Spec 審查。
+  語言：所有 OpenSpec 文件與介面文字使用繁體中文；capability 與 change 名稱使用英文 kebab-case。
 
-# Per-artifact rules (optional)
-# Add custom rules for specific artifacts.
-# Example:
-#   rules:
-#     proposal:
-#       - Keep proposals under 500 words
-#       - Always include a "Non-goals" section
-#     tasks:
-#       - Break tasks into chunks of max 2 hours
+# 各 artifact 的規則：只約束對應 artifact 的內容與形式。
+rules:
+  proposal:
+    - 優先修改既有 capability；只有在現有 capability 的 Purpose 無法涵蓋時才新增，並說明理由。
+    - Impact 須註明是否涉及資料庫遷移、RLS、外部服務或 E2E 測試環境。
+  specs:
+    - 需求描述使用者可觀察的行為，不寫元件名稱、檔案路徑或函式名稱。
+    - 涉及帳號資料的需求，須包含未登入與跨帳號存取的 scenario。
+    - 依賴外部服務或裝置能力的需求，須包含失敗或不可用時的 scenario。
+    - 新增 capability 的增量規格須寫 Purpose，且不只描述本次功能。
+  design:
+    - 新增或修改資料表時，說明 RLS 政策、revoke／grant、既有資料的預設值與前端回退時的資料相容性。
+    - 若影響「館藏全部載入前端」的前提，須說明規模影響與替代方案。
+    - 呼叫外部服務時說明逾時、錯誤回應與手動退路。
+  tasks:
+    - 最後一組任務固定為驗證與審查：單元測試、E2E、正式建置、openspec validate --strict，
+      以及依 AGENTS.md 執行 code-review 並將基準、規格路徑、測試結果與發現寫入 change 的 review.md。
+    - 有資料庫遷移時，任務須包含驗證匿名與跨帳號存取被拒絕。
 
-# Per-operation guidance (optional)
-# Add advisory guidance for how apply and archive work should be conducted.
-# This is separate from artifact rules above.
-# Example:
-#   operations:
-#     apply:
-#       guidance:
-#         - Keep test summaries concise
-#     archive:
-#       guidance:
-#         - Summarize the archive outcome before finishing
+# 各操作的建議：補充 apply 與 archive 的做法。
+operations:
+  apply:
+    guidance:
+      - 開始實作前確認目前所在分支與 change 同名；審查基準使用該分支與 main 的 merge-base，而非專案初始 commit。
+      - 新增 SQL 遷移後，重啟 E2E 服務（npm run e2e:services -- stop/start）再執行 E2E。
+  archive:
+    guidance:
+      - 有實作差異的 change 須先有 review.md 且無未處理的阻擋問題，否則提醒使用者後再決定是否封存。
+      - 封存後執行 openspec validate --all --strict --no-interactive 並回報結果。
