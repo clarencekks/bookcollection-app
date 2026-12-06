@@ -1,0 +1,25 @@
+{
+  "name": "bookcollection-app",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22.12"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env server.js --dev",
+    "build": "vite build",
+    "start": "node --env-file-if-exists=.env server.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "@supabase/supabase-js": "^2",
+    "@zxing/browser": "^0.1.5",
+    "express": "^5",
+    "react": "^19",
+    "react-dom": "^19"
+  },
+  "devDependencies": {
+    "vite": "^7",
+    "supabase": "^2"
+  }
+}
