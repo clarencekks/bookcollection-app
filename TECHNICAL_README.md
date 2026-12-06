@@ -34,7 +34,7 @@ flowchart LR
 2. **帳號隔離由資料庫執行。** 瀏覽器透過 Supabase SDK 使用登入者的會話。Postgres 的 RLS 政策比對 `auth.uid()` 和 `owner_id`，控制查詢、新增、更新與刪除。更新同時檢查原資料列與寫入後的擁有者。前端只需要 Supabase URL 與 publishable key，具管理權限的金鑰應保存在可信任的伺服器環境。
 3. **先查自己的藏書，再查外部書目。** 手動輸入和相機掃描共用 ISBN 驗證。有效的 ISBN-10 轉為等價 ISBN-13。畫面先從已載入的個人館藏找出相符的實體複本，使用者進入新增流程後，才由 Express 的 `GET /api/metadata/:isbn` 查詢 Open Library。
 4. **外部服務失敗時仍能登錄。** 相機無法使用時可手動輸入 ISBN。書目查詢有逾時限制，查無資料或服務暫時中斷時仍可手動新增。書目回應只填入可填補的欄位，保留使用者已修改的內容。
-5. **目前以小型個人書庫為設計前提。** 前端分頁讀取個人館藏，載入後在瀏覽器依書名、作者、位置或標準化 ISBN 比對。若日後館藏量大到影響載入時間，再評估伺服器端搜尋與分頁顯示。
+5. **目前以小型個人書庫為設計前提。** 前端分頁讀取個人館藏，載入後在瀏覽器依書名、作者或位置比對文字搜尋。ISBN 不在文字搜尋範圍內，改由 ISBN 查詢以標準化後的 ISBN-13 比對。若日後館藏量大到影響載入時間，再評估伺服器端搜尋與分頁顯示。
 
 ## 技術棧與工具
 
@@ -67,7 +67,7 @@ openspec.cmd list --specs
 openspec.cmd show personal-library --type spec
 ```
 
-**原因與做法**　`openspec/specs/` 記錄目前的產品行為，`openspec/changes/` 記錄每次變更的提案與增量規格。先查 `personal-library`，就能判斷閱讀狀態可以擴充現有館藏能力，也能及早發現與其他 change 的重疊。
+**原因與做法**　`openspec/specs/` 記錄目前的產品行為，`openspec/changes/` 記錄每次變更的提案與增量規格。目前的主規格有 `account-auth`、`personal-library`、`isbn-lookup`、`member-preferences` 與 `development-quality-workflow`。先查 `personal-library`，就能判斷閱讀狀態可以擴充現有館藏能力，也能及早發現與其他 change 的重疊。
 
 ### 階段 1｜探索需求
 
@@ -117,7 +117,7 @@ npm.cmd run build
 | `npm.cmd run build`              | 前端正式建置是否成功                                    |
 | 瀏覽器與 Supabase 驗收             | 逐條對照 WHEN／THEN，驗證使用者操作、資料變更與帳號隔離 |
 
-**最佳做法**　把文件驗證、測試與實際驗收分開記錄。藏書 App 的兩份主規格已通過嚴格驗證，封存時實體手機掃碼仍有一項待驗收。[封存任務清單](openspec/changes/archive/2026-12-06-add-book-collection-app/tasks.md)
+**最佳做法**　把文件驗證、測試與實際驗收分開記錄。無法自動化的驗收（例如實體手機掃碼）記錄在對應 change 的任務中，寫明裝置、瀏覽器、日期與結果；未完成時保持未勾選，封存時列出。
 
 ### 階段 5｜同步與封存
 

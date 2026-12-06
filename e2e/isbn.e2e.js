@@ -67,3 +67,53 @@ for (const { name, status, json, message } of [
     await expect(page.getByRole('region', { name: '書庫', exact: true }).getByRole('heading', { name: 'Manual entry' })).toBeVisible();
   });
 }
+
+test('a catalog result for a replaced ISBN is not applied', async ({ page, accounts }) => {
+  const isbn = '9780140328721';
+  let respond;
+  const pending = new Promise(resolve => { respond = resolve; });
+  let requested;
+  const sent = new Promise(resolve => { requested = resolve; });
+  let delivered;
+  const answered = new Promise(resolve => { delivered = resolve; });
+  await page.route('**/api/metadata/' + isbn, async route => {
+    requested();
+    await pending;
+    try {
+      // The page may already have aborted this request; either outcome must leave the form untouched.
+      await route.fulfill({ json: { title: 'Stale title', author: 'Stale author', cover_url: '' } });
+    } catch {
+      // aborted by the page
+    } finally {
+      delivered();
+    }
+  });
+  await logIn(page, await accounts.create());
+  await page.getByRole('button', { name: '新增藏書' }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('ISBN').fill(isbn);
+  await editor.getByRole('button', { name: '帶入書目' }).click();
+  await sent;
+  await editor.getByLabel('ISBN').fill('9780804429573');
+  respond();
+  await answered;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  await expect(editor.getByLabel('書名')).toHaveValue('');
+  await expect(editor.getByLabel('作者')).toHaveValue('');
+  await expect(editor.getByRole('status')).toHaveCount(0);
+});
+
+test('an ISBN-10 typed into the editor is stored and shown as ISBN-13', async ({ page, accounts }) => {
+  await page.route('**/api/metadata/*', route => route.fulfill({ json: null }));
+  await logIn(page, await accounts.create());
+  await page.getByRole('button', { name: '新增藏書' }).click();
+  const editor = page.getByRole('dialog');
+  await editor.getByLabel('書名').fill('Ten digit book');
+  await editor.getByLabel('ISBN').fill('0-14-032872-6');
+  await editor.getByRole('button', { name: '儲存' }).click();
+  await expect(editor).toBeHidden();
+  const card = page.getByRole('article').filter({ has: page.getByRole('heading', { name: 'Ten digit book' }) });
+  await expect(card).toContainText('9780140328721');
+  const lookup = await lookUp(page, '9780140328721');
+  await expect(lookup.getByRole('region', { name: 'ISBN 查詢結果' })).toContainText('已收藏 1 本');
+});
