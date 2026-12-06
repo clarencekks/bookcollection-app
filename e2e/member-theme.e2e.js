@@ -22,7 +22,7 @@ test('persists a successful change, preserves theme on failure and resets it aft
   await expect(root).toHaveAttribute('data-theme', 'dark');
   await expect(root).toHaveCSS('color-scheme', 'dark');
   await page.getByRole('button', { name: '新增藏書' }).click();
-  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(34, 44, 37)');
+  await expect(page.getByRole('dialog')).toHaveCSS('background-color', 'rgb(22, 38, 38)');
   await page.getByRole('button', { name: '取消' }).click();
   await page.reload();
   await expect(root).toHaveAttribute('data-theme', 'dark');
