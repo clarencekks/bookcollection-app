@@ -1,6 +1,6 @@
 # 會員顯示主題審查
 
-比對 [member-theme-preferences 增量規格](specs/member-theme-preferences/spec.md)。
+比對 [member-preferences 增量規格](specs/member-preferences/spec.md)。
 
 ## 驗證
 
